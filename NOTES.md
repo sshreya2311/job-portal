@@ -49,3 +49,32 @@ Both are used to protect APIs, but they work at different levels.
 and client instead of exposing database entities directly.
 This improves security, maintainability and separation of concerns."
 ### 7.Pagination: Fetches records in smaller pages instead of loading everything at once.
+
+## Day 4: Advanced Job Search
+
+### Concepts Learned
+
+1. **JPA Specifications:** Used for dynamic queries with optional filters such as location, skills, experience and keyword.
+
+2. **Derived Query Methods:** Spring Data JPA generates queries based on method names.
+
+3. **@Query:** Used to write custom JPQL or native SQL queries.
+
+4. **LIKE Operator:** `LIKE '%keyword%'` can cause full table scans because a normal B-tree index cannot efficiently handle a leading wildcard.
+
+5. **Sort Whitelist:** Restricts sorting to approved fields to prevent invalid or unintended sorting requests.
+
+6. **Stable Pagination:** Uses a unique ID as a tie-breaker to maintain consistent ordering across pages.
+
+7. **Page Size Limit:** Caps page size at 50 to prevent unnecessarily large database queries.
+
+### APIs Implemented
+
+- Keyword search
+- Location filtering
+- Skill filtering with exact skill matching
+- Multiple skill filtering
+- Experience filtering
+- Combined filters
+- Dynamic sorting
+- Pagination

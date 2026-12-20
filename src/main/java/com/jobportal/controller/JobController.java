@@ -11,6 +11,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api")
 public class JobController {
@@ -23,10 +25,21 @@ public class JobController {
 
     // ---------- public ----------
 
+    /**
+     * GET /api/jobs?keyword=intern&location=pune&skill=java&skill=spring&exp=1
+     *              &page=0&size=10&sortBy=createdAt&direction=desc
+     * All parameters are optional. "skill" can be repeated (all must match) or comma separated.
+     */
     @GetMapping("/jobs")
-    public PageResponse<JobResponse> list(@RequestParam(defaultValue = "0") int page,
-                                          @RequestParam(defaultValue = "10") int size) {
-        return jobService.listActive(page, size);
+    public PageResponse<JobResponse> search(@RequestParam(required = false) String keyword,
+                                            @RequestParam(required = false) String location,
+                                            @RequestParam(required = false) List<String> skill,
+                                            @RequestParam(required = false) Integer exp,
+                                            @RequestParam(defaultValue = "0") int page,
+                                            @RequestParam(defaultValue = "10") int size,
+                                            @RequestParam(required = false) String sortBy,
+                                            @RequestParam(defaultValue = "desc") String direction) {
+        return jobService.search(keyword, location, skill, exp, page, size, sortBy, direction);
     }
 
     @GetMapping("/jobs/{id}")

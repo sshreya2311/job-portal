@@ -6,6 +6,7 @@ import com.jobportal.dto.PageResponse;
 import com.jobportal.entity.Job;
 import com.jobportal.entity.User;
 import com.jobportal.repository.JobRepository;
+import com.jobportal.repository.JobSpecifications;
 import com.jobportal.repository.UserRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -15,10 +16,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Set;
+
 @Service
 public class JobService {
 
     private static final int MAX_PAGE_SIZE = 50;
+    // Only these fields may be sorted on. Never pass a raw client string into Sort.by().
+    private static final Set<String> SORTABLE_FIELDS = Set.of("createdAt", "title", "minExperience");
 
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
@@ -72,9 +78,15 @@ public class JobService {
         jobRepository.save(job);
     }
 
+    /** Public search: every filter is optional. */
     @Transactional(readOnly = true)
-    public PageResponse<JobResponse> listActive(int page, int size) {
-        return PageResponse.from(jobRepository.findByActiveTrue(pageable(page, size)).map(JobResponse::from));
+    public PageResponse<JobResponse> search(String keyword, String location, List<String> skills,
+                                            Integer experience, int page, int size,
+                                            String sortBy, String direction) {
+        Pageable pageable = pageable(page, size, sortBy, direction);
+        return PageResponse.from(
+                jobRepository.findAll(JobSpecifications.filter(keyword, location, skills, experience), pageable)
+                        .map(JobResponse::from));
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +100,9 @@ public class JobService {
     public PageResponse<JobResponse> listMine(String recruiterEmail, int page, int size) {
         User recruiter = userRepository.findByEmail(recruiterEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
-        return PageResponse.from(jobRepository.findByPostedBy(recruiter, pageable(page, size)).map(JobResponse::from));
+        return PageResponse.from(
+                jobRepository.findByPostedBy(recruiter, pageable(page, size, "createdAt", "desc"))
+                        .map(JobResponse::from));
     }
 
     // 404 if the job doesn't exist, 403 if it exists but belongs to another recruiter
@@ -101,9 +115,25 @@ public class JobService {
         return job;
     }
 
-    private Pageable pageable(int page, int size) {
+    Pageable pageable(int page, int size, String sortBy, String direction) {
+        String field = (sortBy == null || sortBy.isBlank()) ? "createdAt" : sortBy;
+        if (!SORTABLE_FIELDS.contains(field)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "sortBy must be one of " + SORTABLE_FIELDS);
+        }
+
+        Sort.Direction dir;
+        if ("asc".equalsIgnoreCase(direction)) {
+            dir = Sort.Direction.ASC;
+        } else if (direction == null || direction.isBlank() || "desc".equalsIgnoreCase(direction)) {
+            dir = Sort.Direction.DESC;
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "direction must be asc or desc");
+        }
+
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        // id as a tie-breaker keeps page boundaries stable when many rows share the same sort value
+        return PageRequest.of(safePage, safeSize, Sort.by(dir, field).and(Sort.by(Sort.Direction.DESC, "id")));
     }
 }

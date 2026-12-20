@@ -4,6 +4,7 @@ import com.jobportal.entity.Job;
 import com.jobportal.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -26,4 +27,9 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
 
     @EntityGraph(attributePaths = "postedBy")
     Page<Job> findByPostedBy(User recruiter, Pageable pageable);
+
+    // Re-declare the Specification query so the same entity graph applies to dynamic search
+    @Override
+    @EntityGraph(attributePaths = "postedBy")
+    Page<Job> findAll(Specification<Job> spec, Pageable pageable);
 }
