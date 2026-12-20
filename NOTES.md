@@ -30,3 +30,22 @@ It is a Spring Security filter designed to execute once per request dispatch.
 We use it to extract and validate JWT tokens and authenticate users.
 
 ## Day 3 -
+### 1.N+1 Problem-Imagine your Job Portal has 10 jobs posted by different recruiters so
+- 1 query to fetch jobs.
+- 10 additional queries to fetch recruiters.
+### 2.How does @EntityGraph help?
+This reduces unnecessary database queries.
+### 3.Hard Delete:
+- Permanently removes the job from the database.
+- Application records referencing that job may cause foreign-key constraint problems.
+- Historical information can be lost.
+  ### 4.Soft Delete:
+- Doesn't permanently remove the job.
+- Just changes active from true to false.
+- Preserves application history.
+### 5.@PreAuthorize vs URL-Based Security
+Both are used to protect APIs, but they work at different levels.
+### 6."We use DTOs to transfer only the required data between the backend
+and client instead of exposing database entities directly.
+This improves security, maintainability and separation of concerns."
+### 7.Pagination: Fetches records in smaller pages instead of loading everything at once.

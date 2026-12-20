@@ -1,5 +1,5 @@
 package com.jobportal.config;
-
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import com.jobportal.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
