@@ -78,3 +78,8 @@ This improves security, maintainability and separation of concerns."
 - Combined filters
 - Dynamic sorting
 - Pagination
+### Day 5-
+1. Why UUID filenames? Prevent filename collisions and overwriting.
+2. Why validate PDF magic bytes? File extensions and MIME types can be spoofed.
+3. What if database insertion fails after file upload? Delete the uploaded file to prevent orphan files.
+4. Why use cloud storage in production? Local files may disappear when a hosting service redeploys.

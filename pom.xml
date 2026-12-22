@@ -106,6 +106,8 @@
 
     <build>
         <plugins>
+
+            <!-- Makes Lombok work on JDK 23+ (annotation processors must be listed explicitly) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -120,6 +122,16 @@
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
+
+            <!-- Lets Mockito (Byte Buddy) work on JDK 24. Not needed on JDK 21. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+                </configuration>
+            </plugin>
+
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -132,6 +144,7 @@
                     </excludes>
                 </configuration>
             </plugin>
+
         </plugins>
     </build>
 
