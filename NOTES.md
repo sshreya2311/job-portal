@@ -89,3 +89,17 @@ This improves security, maintainability and separation of concerns."
 2. State machine: Controls valid application status transitions, such as APPLIED → SHORTLISTED → REJECTED.
 3. PATCH vs PUT: PATCH updates a specific part of a resource; PUT replaces the resource.
 4. 409 Conflict: Used when a request conflicts with the current state, such as attempting an invalid status transition.
+
+### Day 7-
+1. Why use @RestControllerAdvice instead of try-catch in every controller?
+   It centralizes exception handling, avoids duplicate code and keeps controllers clean.
+
+2. Why don't security filter errors reach @RestControllerAdvice?
+   Security filters execute before requests reach controllers, so authentication and authorization errors need to be handled in the security configuration.
+
+3. Why hide internal details in a 500 response?
+   To prevent exposing sensitive information such as database details, stack traces and internal implementation.
+
+4. Difference between 401 and 403?
+- 401: User is not authenticated.
+- 403: User is authenticated but doesn't have permission.

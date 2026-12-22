@@ -1,4 +1,8 @@
 package com.jobportal.config;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jobportal.exception.ApiError;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import com.jobportal.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
@@ -22,9 +26,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final ObjectMapper objectMapper;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, ObjectMapper objectMapper) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.objectMapper = objectMapper;
     }
 
     @Bean
@@ -42,20 +48,21 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .exceptionHandling(ex -> ex
                 // not logged in / bad token -> 401
-                .authenticationEntryPoint((req, res, e) -> {
-                    res.setStatus(401);
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    res.getWriter().write("{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Missing or invalid token\"}");
-                })
+                .authenticationEntryPoint((req, res, e) ->
+                        writeError(res, 401, "Missing or invalid token"))
                 // logged in but wrong role -> 403
-                .accessDeniedHandler((req, res, e) -> {
-                    res.setStatus(403);
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    res.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"You do not have permission for this action\"}");
-                }))
+                .accessDeniedHandler((req, res, e) ->
+                        writeError(res, 403, "You do not have permission for this action")))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    // filter-chain errors never reach @RestControllerAdvice, so write the same JSON shape here
+    private void writeError(HttpServletResponse res, int status, String message) throws IOException {
+        res.setStatus(status);
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(res.getOutputStream(), ApiError.of(status, message));
     }
 
     @Bean
