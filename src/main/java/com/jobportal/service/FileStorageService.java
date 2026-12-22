@@ -3,6 +3,8 @@ package com.jobportal.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -50,6 +52,15 @@ public class FileStorageService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not store the resume");
         }
         return storedName;
+    }
+
+    /** Returns a stored file for download. The name always comes from the database, never from the client. */
+    public Resource load(String storedName) {
+        Path target = root.resolve(storedName).normalize();
+        if (!target.startsWith(root) || !Files.isReadable(target)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Resume file not found");
+        }
+        return new FileSystemResource(target);
     }
 
     /** Best-effort cleanup, used when the database save fails after the file was written. */

@@ -83,3 +83,9 @@ This improves security, maintainability and separation of concerns."
 2. Why validate PDF magic bytes? File extensions and MIME types can be spoofed.
 3. What if database insertion fails after file upload? Delete the uploaded file to prevent orphan files.
 4. Why use cloud storage in production? Local files may disappear when a hosting service redeploys.
+
+### Day 6-
+1. Object-level authorization: Checks whether a user owns a particular resource, not just whether they have the correct role.
+2. State machine: Controls valid application status transitions, such as APPLIED → SHORTLISTED → REJECTED.
+3. PATCH vs PUT: PATCH updates a specific part of a resource; PUT replaces the resource.
+4. 409 Conflict: Used when a request conflicts with the current state, such as attempting an invalid status transition.
