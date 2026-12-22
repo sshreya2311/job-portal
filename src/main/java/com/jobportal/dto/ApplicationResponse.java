@@ -12,9 +12,10 @@ public record ApplicationResponse(
         String company,
         ApplicationStatus status,
         Integer matchScore,
+        String matchReason,
         LocalDateTime appliedAt) {
 
-    // resumePath is deliberately not exposed: it is a server-side detail
+    // resumePath is deliberately not exposed
     public static ApplicationResponse from(Application a) {
         return new ApplicationResponse(
                 a.getId(),
@@ -23,6 +24,7 @@ public record ApplicationResponse(
                 a.getJob().getCompany(),
                 a.getStatus(),
                 a.getMatchScore(),
+                a.getMatchReason(),
                 a.getAppliedAt());
     }
 }

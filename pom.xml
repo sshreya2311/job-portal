@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -88,6 +89,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- PDFBox for PDF text extraction -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.3</version>
+        </dependency>
+
         <!-- Spring Boot Testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -107,7 +115,7 @@
     <build>
         <plugins>
 
-            <!-- Makes Lombok work on JDK 23+ (annotation processors must be listed explicitly) -->
+            <!-- Lombok annotation processor -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -123,7 +131,7 @@
                 </configuration>
             </plugin>
 
-            <!-- Lets Mockito (Byte Buddy) work on JDK 24. Not needed on JDK 21. -->
+            <!-- Mockito compatibility with JDK 24 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

@@ -17,10 +17,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
-/**
- * Stores uploaded resumes on disk. The client's file name is never used: files are saved
- * under a random UUID, which prevents path traversal ("../../x") and name collisions.
- */
 @Service
 public class FileStorageService {
 
@@ -32,6 +28,7 @@ public class FileStorageService {
 
     public FileStorageService(@Value("${app.upload.dir}") String uploadDir) {
         this.root = Path.of(uploadDir).toAbsolutePath().normalize();
+
         try {
             Files.createDirectories(root);
         } catch (IOException e) {
@@ -39,37 +36,72 @@ public class FileStorageService {
         }
     }
 
-    /** Validates the file, saves it and returns the stored file name. */
+    /**
+     * Validates the file, saves it and returns the stored file name.
+     */
     public String storePdf(MultipartFile file) {
         validatePdf(file);
 
         String storedName = UUID.randomUUID() + ".pdf";
         Path target = root.resolve(storedName).normalize();
+
         try (InputStream in = file.getInputStream()) {
             Files.copy(in, target);
         } catch (IOException e) {
             log.error("Failed to store resume", e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not store the resume");
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Could not store the resume"
+            );
         }
+
         return storedName;
     }
 
-    /** Returns a stored file for download. The name always comes from the database, never from the client. */
+    /**
+     * Returns a stored file for download.
+     */
     public Resource load(String storedName) {
         Path target = root.resolve(storedName).normalize();
+
         if (!target.startsWith(root) || !Files.isReadable(target)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Resume file not found");
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Resume file not found"
+            );
         }
+
         return new FileSystemResource(target);
     }
 
-    /** Best-effort cleanup, used when the database save fails after the file was written. */
+    /**
+     * Returns the full path of a stored resume.
+     * Used by MatchService to extract text from the PDF.
+     */
+    public Path getStoredFilePath(String storedName) {
+        Path target = root.resolve(storedName).normalize();
+
+        if (!target.startsWith(root) || !Files.isReadable(target)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Resume file not found"
+            );
+        }
+
+        return target;
+    }
+
+    /**
+     * Best-effort cleanup when the database save fails.
+     */
     public void delete(String storedName) {
         if (storedName == null) {
             return;
         }
+
         try {
             Path target = root.resolve(storedName).normalize();
+
             if (target.startsWith(root)) {
                 Files.deleteIfExists(target);
             }
@@ -80,22 +112,41 @@ public class FileStorageService {
 
     private void validatePdf(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume file is required");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Resume file is required"
+            );
         }
+
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Resume must be 5 MB or smaller");
+            throw new ResponseStatusException(
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Resume must be 5 MB or smaller"
+            );
         }
+
         if (!"application/pdf".equalsIgnoreCase(file.getContentType())) {
-            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only PDF resumes are accepted");
+            throw new ResponseStatusException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Only PDF resumes are accepted"
+            );
         }
-        // The Content-Type header is client-controlled, so also check the file's first bytes ("%PDF-")
+
+        // Verify PDF magic bytes because Content-Type is client-controlled.
         try (InputStream in = file.getInputStream()) {
             byte[] header = in.readNBytes(PDF_MAGIC.length);
+
             if (!java.util.Arrays.equals(header, PDF_MAGIC)) {
-                throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "File is not a valid PDF");
+                throw new ResponseStatusException(
+                        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        "File is not a valid PDF"
+                );
             }
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the uploaded file");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Could not read the uploaded file"
+            );
         }
     }
 }
