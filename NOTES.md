@@ -103,3 +103,38 @@ This improves security, maintainability and separation of concerns."
 4. Difference between 401 and 403?
 - 401: User is not authenticated.
 - 403: User is authenticated but doesn't have permission.
+
+### 1. Why use a multi-stage Docker build?
+
+A multi-stage Docker build separates the build environment from the runtime environment.
+
+- The first stage uses Maven and JDK to compile the application and create the JAR file.
+- The second stage uses a lightweight Java runtime image to run the application.
+
+**Benefits:**
+- Smaller Docker image.
+- Less unnecessary software.
+- Better security.
+- Faster deployment.
+
+### 2. Why pass secrets through environment variables?
+
+Secrets such as database passwords, JWT secrets and Gemini API keys should not be hardcoded into the source code.
+
+Environment variables allow us to provide sensitive configuration separately from the application code.
+
+**Benefits:**
+- Protects sensitive information.
+- Prevents accidental exposure on GitHub.
+- Makes configuration easier across development and production environments.
+
+### 3. Why use Docker volumes for uploads and MySQL data?
+
+Docker containers are replaceable. When a container is removed, its internal data may be lost.
+
+Docker volumes provide persistent storage outside the container lifecycle.
+
+- **MySQL volume:** Preserves users, jobs and applications even after restarting or replacing the database container.
+- **Uploads volume:** Preserves uploaded PDF resumes even after restarting or replacing the application container.
+
+**Benefit:** Data remains safe across container restarts and redeployments.
