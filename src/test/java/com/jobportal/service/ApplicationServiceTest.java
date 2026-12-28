@@ -10,14 +10,19 @@ import com.jobportal.repository.ApplicationRepository;
 import com.jobportal.repository.JobRepository;
 import com.jobportal.repository.UserRepository;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Path;
@@ -26,9 +31,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ApplicationServiceTest {
@@ -47,6 +50,9 @@ class ApplicationServiceTest {
 
     @Mock
     MatchService matchService;
+
+    @Mock
+    PlatformTransactionManager transactionManager;
 
     @InjectMocks
     ApplicationService applicationService;
@@ -78,7 +84,17 @@ class ApplicationServiceTest {
                     "%PDF-1.4".getBytes()
             );
 
+    private Application savedApplication;
+
+    @BeforeEach
+    void setUp() {
+
+        when(transactionManager.getTransaction(any()))
+                .thenAnswer(invocation -> new SimpleTransactionStatus());
+    }
+
     private void candidateAndJobExist() {
+
         when(userRepository.findByEmail("c@x.com"))
                 .thenReturn(Optional.of(candidate));
 
@@ -101,10 +117,26 @@ class ApplicationServiceTest {
                 .thenReturn(Path.of("abc.pdf"));
 
         when(matchService.score(any(Path.class), any(String.class)))
-                .thenReturn(new MatchService.MatchResult(85, "Good Java match"));
+                .thenReturn(new MatchService.MatchResult(
+                        85, "Good Java match"));
 
         when(applicationRepository.save(any(Application.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+                .thenAnswer(invocation -> {
+
+                    Application application = invocation.getArgument(0);
+
+                    if (savedApplication == null) {
+                        savedApplication = application;
+                        ReflectionTestUtils.setField(
+                                savedApplication, "id", 1L);
+                    }
+
+                    return application;
+                });
+
+        when(applicationRepository.findById(1L))
+                .thenAnswer(invocation ->
+                        Optional.ofNullable(savedApplication));
 
         ApplicationResponse response =
                 applicationService.apply(10L, file, "c@x.com");
@@ -113,6 +145,10 @@ class ApplicationServiceTest {
         assertEquals("Java Intern", response.jobTitle());
 
         verify(matchService).score(any(Path.class), any(String.class));
+        verify(applicationRepository, times(2))
+                .save(any(Application.class));
+
+        verify(fileStorageService, never()).delete("abc.pdf");
     }
 
     @Test
@@ -123,6 +159,9 @@ class ApplicationServiceTest {
         when(applicationRepository.existsByJobAndCandidate(job, candidate))
                 .thenReturn(true);
 
+        when(fileStorageService.storePdf(file))
+                .thenReturn("abc.pdf");
+
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
                 () -> applicationService.apply(10L, file, "c@x.com")
@@ -130,7 +169,14 @@ class ApplicationServiceTest {
 
         assertEquals(409, ex.getStatusCode().value());
 
-        verify(fileStorageService, never()).storePdf(any());
+        verify(fileStorageService).storePdf(file);
+        verify(fileStorageService).delete("abc.pdf");
+
+        verify(applicationRepository, never())
+                .save(any(Application.class));
+
+        verify(matchService, never())
+                .score(any(Path.class), any(String.class));
     }
 
     @Test
@@ -142,12 +188,23 @@ class ApplicationServiceTest {
         when(jobRepository.findByIdAndActiveTrue(10L))
                 .thenReturn(Optional.empty());
 
+        when(fileStorageService.storePdf(file))
+                .thenReturn("abc.pdf");
+
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
                 () -> applicationService.apply(10L, file, "c@x.com")
         );
 
         assertEquals(404, ex.getStatusCode().value());
+
+        verify(fileStorageService).delete("abc.pdf");
+
+        verify(applicationRepository, never())
+                .save(any(Application.class));
+
+        verify(matchService, never())
+                .score(any(Path.class), any(String.class));
     }
 
     @Test
@@ -172,5 +229,8 @@ class ApplicationServiceTest {
         assertEquals(409, ex.getStatusCode().value());
 
         verify(fileStorageService).delete("abc.pdf");
+
+        verify(matchService, never())
+                .score(any(Path.class), any(String.class));
     }
 }

@@ -19,6 +19,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,75 +35,69 @@ public class ApplicationService {
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
     private final MatchService matchService;
+    private final TransactionTemplate transactionTemplate;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
             JobRepository jobRepository,
             UserRepository userRepository,
             FileStorageService fileStorageService,
-            MatchService matchService) {
+            MatchService matchService,
+            PlatformTransactionManager transactionManager) {
 
         this.applicationRepository = applicationRepository;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.fileStorageService = fileStorageService;
         this.matchService = matchService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
+
+    private record SavedApplication(Long id, String jobDescription) {}
 
     // ---------------------------------------------------------------- candidate
 
-    @Transactional
     public ApplicationResponse apply(
             Long jobId,
             MultipartFile resume,
             String candidateEmail) {
 
-        User candidate = findUser(candidateEmail);
-
-        // Only active jobs accept applications.
-        Job job = jobRepository.findByIdAndActiveTrue(jobId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Job not found"));
-
-        if (applicationRepository.existsByJobAndCandidate(job, candidate)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "You have already applied to this job");
-        }
-
-        // Validate and store the PDF.
         String storedName = fileStorageService.storePdf(resume);
 
+        SavedApplication initial;
+
+        // Transaction 1: Save the application and commit.
         try {
-            Application application = Application.builder()
-                    .job(job)
-                    .candidate(candidate)
-                    .resumePath(storedName)
-                    .status(ApplicationStatus.APPLIED)
-                    .build();
+            initial = transactionTemplate.execute(status -> {
 
-            // Save the application first.
-            Application saved = applicationRepository.save(application);
+                User candidate = findUser(candidateEmail);
 
-            // Get the full path of the uploaded resume.
-            var resumePath = fileStorageService.getStoredFilePath(storedName);
+                Job job = jobRepository.findByIdAndActiveTrue(jobId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Job not found"));
 
-            // Calculate AI-based resume match score.
-            MatchService.MatchResult result =
-                    matchService.score(resumePath, job.getDescription());
+                if (applicationRepository.existsByJobAndCandidate(job, candidate)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "You have already applied to this job");
+                }
 
-            // Store the score and explanation.
-            saved.setMatchScore(result.score());
-            saved.setMatchReason(result.reason());
+                Application application = Application.builder()
+                        .job(job)
+                        .candidate(candidate)
+                        .resumePath(storedName)
+                        .status(ApplicationStatus.APPLIED)
+                        .build();
 
-            // Save the updated application.
-            Application finalApplication = applicationRepository.save(saved);
+                Application saved = applicationRepository.save(application);
 
-            return ApplicationResponse.from(finalApplication);
+                return new SavedApplication(
+                        saved.getId(),
+                        job.getDescription());
+            });
 
         } catch (DataIntegrityViolationException e) {
 
-            // Handle simultaneous duplicate applications.
             fileStorageService.delete(storedName);
 
             throw new ResponseStatusException(
@@ -110,11 +106,31 @@ public class ApplicationService {
 
         } catch (RuntimeException e) {
 
-            // Remove uploaded file if database operation fails.
             fileStorageService.delete(storedName);
-
             throw e;
         }
+
+        // Transaction 1 has committed. No database connection is held here.
+
+        var resumePath = fileStorageService.getStoredFilePath(storedName);
+
+        MatchService.MatchResult result =
+                matchService.score(resumePath, initial.jobDescription());
+
+        // Transaction 2: Update the AI score and explanation.
+        return transactionTemplate.execute(status -> {
+
+            Application saved = applicationRepository.findById(initial.id())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Application not found"));
+
+            saved.setMatchScore(result.score());
+            saved.setMatchReason(result.reason());
+
+            Application updated = applicationRepository.save(saved);
+
+            return ApplicationResponse.from(updated);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -230,7 +246,6 @@ public class ApplicationService {
                         "Application not found"));
     }
 
-    // 404 if job doesn't exist, 403 if it belongs to another recruiter.
     private Job findOwnedJob(Long jobId, String recruiterEmail) {
 
         Job job = jobRepository.findDetailedById(jobId)

@@ -5,13 +5,17 @@ import com.jobportal.entity.ApplicationStatus;
 
 import java.time.LocalDateTime;
 
-/** What a recruiter sees about an application: the candidate, not the job. */
+/**
+ * What a recruiter sees about an application:
+ * the candidate and AI matching information.
+ */
 public record RecruiterApplicationResponse(
         Long id,
         String candidateName,
         String candidateEmail,
         ApplicationStatus status,
         Integer matchScore,
+        String matchReason,
         LocalDateTime appliedAt) {
 
     public static RecruiterApplicationResponse from(Application a) {
@@ -21,6 +25,7 @@ public record RecruiterApplicationResponse(
                 a.getCandidate().getEmail(),
                 a.getStatus(),
                 a.getMatchScore(),
+                a.getMatchReason(),
                 a.getAppliedAt());
     }
 }
