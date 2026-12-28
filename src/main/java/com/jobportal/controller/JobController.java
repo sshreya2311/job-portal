@@ -1,5 +1,6 @@
 package com.jobportal.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.jobportal.dto.JobRequest;
 import com.jobportal.dto.JobResponse;
 import com.jobportal.dto.PageResponse;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Jobs")
 @RestController
 @RequestMapping("/api")
 public class JobController {

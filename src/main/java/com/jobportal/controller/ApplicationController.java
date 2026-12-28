@@ -1,5 +1,6 @@
 package com.jobportal.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.jobportal.dto.ApplicationResponse;
 import com.jobportal.dto.PageResponse;
 import com.jobportal.dto.RecruiterApplicationResponse;
@@ -18,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+@Tag(name = "Applications")
 @RestController
 @RequestMapping("/api")
 public class ApplicationController {
