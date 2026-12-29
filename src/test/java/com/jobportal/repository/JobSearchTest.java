@@ -9,24 +9,34 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-// @DataJpaTest uses an in-memory H2 database, so these run without MySQL
+// @DataJpaTest uses an in-memory H2 database
 @DataJpaTest
+@TestPropertySource(properties = {
+        "spring.flyway.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
 class JobSearchTest {
 
     @Autowired
     JobRepository jobRepository;
+
     @Autowired
     UserRepository userRepository;
 
     @BeforeEach
     void setUp() {
         User r = userRepository.save(User.builder()
-                .name("Ravi").email("r@x.com").password("x").role(Role.RECRUITER).build());
+                .name("Ravi")
+                .email("r@x.com")
+                .password("x")
+                .role(Role.RECRUITER)
+                .build());
 
         save(r, "Java Backend Intern", "Acme", "Pune", "java, spring, mysql", 0, true);
         save(r, "React Developer", "Beta", "Remote", "react,javascript", 1, true);
@@ -34,15 +44,29 @@ class JobSearchTest {
         save(r, "Java Inactive Role", "Acme", "Pune", "java", 0, false);
     }
 
-    private void save(User r, String title, String company, String location, String skills, int exp, boolean active) {
-        jobRepository.save(Job.builder().title(title).description("d").company(company)
-                .location(location).skills(skills).minExperience(exp).active(active).postedBy(r).build());
+    private void save(User r, String title, String company,
+                      String location, String skills, int exp, boolean active) {
+
+        jobRepository.save(Job.builder()
+                .title(title)
+                .description("d")
+                .company(company)
+                .location(location)
+                .skills(skills)
+                .minExperience(exp)
+                .active(active)
+                .postedBy(r)
+                .build());
     }
 
-    private List<String> titles(String keyword, String location, List<String> skills, Integer exp) {
-        return jobRepository.findAll(JobSpecifications.filter(keyword, location, skills, exp),
+    private List<String> titles(String keyword, String location,
+                                List<String> skills, Integer exp) {
+
+        return jobRepository.findAll(
+                        JobSpecifications.filter(keyword, location, skills, exp),
                         PageRequest.of(0, 10, Sort.by("title")))
-                .map(Job::getTitle).getContent();
+                .map(Job::getTitle)
+                .getContent();
     }
 
     @Test
@@ -52,19 +76,26 @@ class JobSearchTest {
 
     @Test
     void skillMatchesWholeTokenNotSubstring() {
-        // "java" must match "java, spring, mysql" and "java,kafka" but NOT "javascript"
-        assertEquals(List.of("Java Backend Intern", "Senior Java Engineer"),
-                titles(null, null, List.of("java"), null));
+        assertEquals(
+                List.of("Java Backend Intern", "Senior Java Engineer"),
+                titles(null, null, List.of("java"), null)
+        );
     }
 
     @Test
     void multipleSkillsMustAllMatch() {
-        assertEquals(List.of("Java Backend Intern"), titles(null, null, List.of("java", "spring"), null));
+        assertEquals(
+                List.of("Java Backend Intern"),
+                titles(null, null, List.of("java", "spring"), null)
+        );
     }
 
     @Test
     void experienceFilterHidesJobsRequiringMore() {
-        assertEquals(List.of("Java Backend Intern", "React Developer"), titles(null, null, null, 1));
+        assertEquals(
+                List.of("Java Backend Intern", "React Developer"),
+                titles(null, null, null, 1)
+        );
     }
 
     @Test
@@ -74,8 +105,15 @@ class JobSearchTest {
 
     @Test
     void keywordSearchesTitleAndCompany() {
-        assertEquals(List.of("Java Backend Intern"), titles("intern", null, null, null));
-        assertEquals(List.of("React Developer"), titles("beta", null, null, null));
+        assertEquals(
+                List.of("Java Backend Intern"),
+                titles("intern", null, null, null)
+        );
+
+        assertEquals(
+                List.of("React Developer"),
+                titles("beta", null, null, null)
+        );
     }
 
     @Test
