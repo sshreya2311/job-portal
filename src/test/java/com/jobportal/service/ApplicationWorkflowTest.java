@@ -140,6 +140,6 @@ class ApplicationWorkflowTest {
         when(jobRepository.findDetailedById(10L)).thenReturn(Optional.of(job));
 
         assertEquals(403, statusCodeOf(() ->
-                applicationService.listForJob(10L, null, "other@x.com", 0, 10)));
+                applicationService.listForJob(10L, null, "other@x.com", 0, 10, "appliedAt")));
     }
 }

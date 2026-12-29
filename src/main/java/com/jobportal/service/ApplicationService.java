@@ -132,11 +132,12 @@ public class ApplicationService {
             ApplicationStatus status,
             String recruiterEmail,
             int page,
-            int size) {
+            int size,
+            String sortBy) {
 
         Job job = findOwnedJob(jobId, recruiterEmail);
 
-        Pageable pageable = pageable(page, size);
+        Pageable pageable = applicantPageable(page, size, sortBy);
 
         Page<Application> result = (status == null)
                 ? applicationRepository.findByJob(job, pageable)
@@ -236,6 +237,22 @@ public class ApplicationService {
         }
 
         return job;
+    }
+
+    // Only known values are accepted; a raw client string never reaches Sort.
+    private Pageable applicantPageable(int page, int size, String sortBy) {
+        Pageable newestFirst = pageable(page, size);
+
+        return switch (sortBy) {
+            case "appliedAt" -> newestFirst;
+            // highest score first; MySQL puts unscored (NULL) rows last in descending order
+            case "matchScore" -> PageRequest.of(
+                    newestFirst.getPageNumber(),
+                    newestFirst.getPageSize(),
+                    Sort.by(Sort.Direction.DESC, "matchScore").and(newestFirst.getSort()));
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "sortBy must be appliedAt or matchScore");
+        };
     }
 
     private Pageable pageable(int page, int size) {

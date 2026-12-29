@@ -52,7 +52,7 @@ public class ApplicationController {
 
     // ---------- recruiter ----------
 
-    // GET /api/jobs/{id}/applications?status=APPLIED&page=0&size=10
+    // GET /api/jobs/{id}/applications?status=APPLIED&sortBy=matchScore&page=0&size=10
     @GetMapping("/jobs/{id}/applications")
     @PreAuthorize("hasRole('RECRUITER')")
     public PageResponse<RecruiterApplicationResponse> applicationsForJob(
@@ -60,8 +60,9 @@ public class ApplicationController {
             @RequestParam(required = false) ApplicationStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "appliedAt") String sortBy,
             Authentication auth) {
-        return applicationService.listForJob(id, status, auth.getName(), page, size);
+        return applicationService.listForJob(id, status, auth.getName(), page, size, sortBy);
     }
 
     @PatchMapping("/applications/{id}/status")

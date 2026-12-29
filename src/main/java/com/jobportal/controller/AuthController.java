@@ -4,7 +4,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.jobportal.dto.AuthResponse;
 import com.jobportal.dto.LoginRequest;
 import com.jobportal.dto.RegisterRequest;
+import com.jobportal.security.LoginRateLimiter;
 import com.jobportal.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +19,11 @@ public class AuthController {
 
     private final AuthService authService;
 
-    public AuthController(AuthService authService) {
+    private final LoginRateLimiter rateLimiter;
+
+    public AuthController(AuthService authService, LoginRateLimiter rateLimiter) {
         this.authService = authService;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
@@ -27,7 +32,13 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        // keyed by IP and email, so one attacker cannot lock a user out from everywhere
+        String key = http.getRemoteAddr() + "|" + request.getEmail().trim().toLowerCase();
+
+        rateLimiter.acquire(key);
+        AuthResponse response = authService.login(request);
+        rateLimiter.reset(key);
+        return response;
     }
 }
