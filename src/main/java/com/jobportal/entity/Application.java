@@ -2,10 +2,12 @@ package com.jobportal.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
 @Entity
+@DynamicUpdate // update only changed columns, so a status change never overwrites a new score
 @Table(name = "applications",
         // One candidate can apply to a given job only once
         uniqueConstraints = @UniqueConstraint(name = "uk_application_job_candidate",
@@ -42,6 +44,11 @@ public class Application {
 
     @Column(length = 1000)
     private String matchReason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private ScoreStatus scoreStatus = ScoreStatus.PENDING;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime appliedAt;

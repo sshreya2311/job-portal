@@ -2,6 +2,7 @@ package com.jobportal.dto;
 
 import com.jobportal.entity.Application;
 import com.jobportal.entity.ApplicationStatus;
+import com.jobportal.entity.ScoreStatus;
 
 import java.time.LocalDateTime;
 
@@ -16,6 +17,7 @@ public record RecruiterApplicationResponse(
         ApplicationStatus status,
         Integer matchScore,
         String matchReason,
+        ScoreStatus scoreStatus,
         LocalDateTime appliedAt) {
 
     public static RecruiterApplicationResponse from(Application a) {
@@ -26,6 +28,7 @@ public record RecruiterApplicationResponse(
                 a.getStatus(),
                 a.getMatchScore(),
                 a.getMatchReason(),
+                a.getScoreStatus(),
                 a.getAppliedAt());
     }
 }

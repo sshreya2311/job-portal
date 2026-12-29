@@ -7,10 +7,12 @@ import com.jobportal.entity.Application;
 import com.jobportal.entity.ApplicationStatus;
 import com.jobportal.entity.Job;
 import com.jobportal.entity.User;
+import com.jobportal.event.ApplicationSubmittedEvent;
 import com.jobportal.repository.ApplicationRepository;
 import com.jobportal.repository.JobRepository;
 import com.jobportal.repository.UserRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -34,7 +36,7 @@ public class ApplicationService {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
-    private final MatchService matchService;
+    private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
 
     public ApplicationService(
@@ -42,18 +44,16 @@ public class ApplicationService {
             JobRepository jobRepository,
             UserRepository userRepository,
             FileStorageService fileStorageService,
-            MatchService matchService,
+            ApplicationEventPublisher eventPublisher,
             PlatformTransactionManager transactionManager) {
 
         this.applicationRepository = applicationRepository;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.fileStorageService = fileStorageService;
-        this.matchService = matchService;
+        this.eventPublisher = eventPublisher;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
-
-    private record SavedApplication(Long id, String jobDescription) {}
 
     // ---------------------------------------------------------------- candidate
 
@@ -64,11 +64,9 @@ public class ApplicationService {
 
         String storedName = fileStorageService.storePdf(resume);
 
-        SavedApplication initial;
-
-        // Transaction 1: Save the application and commit.
+        // Scoring starts only after this transaction commits (see ScoringListener).
         try {
-            initial = transactionTemplate.execute(status -> {
+            return transactionTemplate.execute(status -> {
 
                 User candidate = findUser(candidateEmail);
 
@@ -91,9 +89,9 @@ public class ApplicationService {
 
                 Application saved = applicationRepository.save(application);
 
-                return new SavedApplication(
-                        saved.getId(),
-                        job.getDescription());
+                eventPublisher.publishEvent(new ApplicationSubmittedEvent(saved.getId()));
+
+                return ApplicationResponse.from(saved);
             });
 
         } catch (DataIntegrityViolationException e) {
@@ -109,28 +107,6 @@ public class ApplicationService {
             fileStorageService.delete(storedName);
             throw e;
         }
-
-        // Transaction 1 has committed. No database connection is held here.
-
-        var resumePath = fileStorageService.getStoredFilePath(storedName);
-
-        MatchService.MatchResult result =
-                matchService.score(resumePath, initial.jobDescription());
-
-        // Transaction 2: Update the AI score and explanation.
-        return transactionTemplate.execute(status -> {
-
-            Application saved = applicationRepository.findById(initial.id())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Application not found"));
-
-            saved.setMatchScore(result.score());
-            saved.setMatchReason(result.reason());
-
-            Application updated = applicationRepository.save(saved);
-
-            return ApplicationResponse.from(updated);
-        });
     }
 
     @Transactional(readOnly = true)

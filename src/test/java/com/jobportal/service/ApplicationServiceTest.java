@@ -6,6 +6,7 @@ import com.jobportal.entity.ApplicationStatus;
 import com.jobportal.entity.Job;
 import com.jobportal.entity.Role;
 import com.jobportal.entity.User;
+import com.jobportal.event.ApplicationSubmittedEvent;
 import com.jobportal.repository.ApplicationRepository;
 import com.jobportal.repository.JobRepository;
 import com.jobportal.repository.UserRepository;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
@@ -25,7 +27,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.file.Path;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +50,7 @@ class ApplicationServiceTest {
     FileStorageService fileStorageService;
 
     @Mock
-    MatchService matchService;
+    ApplicationEventPublisher eventPublisher;
 
     @Mock
     PlatformTransactionManager transactionManager;
@@ -84,8 +85,6 @@ class ApplicationServiceTest {
                     "%PDF-1.4".getBytes()
             );
 
-    private Application savedApplication;
-
     @BeforeEach
     void setUp() {
 
@@ -113,30 +112,12 @@ class ApplicationServiceTest {
         when(fileStorageService.storePdf(file))
                 .thenReturn("abc.pdf");
 
-        when(fileStorageService.getStoredFilePath("abc.pdf"))
-                .thenReturn(Path.of("abc.pdf"));
-
-        when(matchService.score(any(Path.class), any(String.class)))
-                .thenReturn(new MatchService.MatchResult(
-                        85, "Good Java match"));
-
         when(applicationRepository.save(any(Application.class)))
                 .thenAnswer(invocation -> {
-
                     Application application = invocation.getArgument(0);
-
-                    if (savedApplication == null) {
-                        savedApplication = application;
-                        ReflectionTestUtils.setField(
-                                savedApplication, "id", 1L);
-                    }
-
+                    ReflectionTestUtils.setField(application, "id", 1L);
                     return application;
                 });
-
-        when(applicationRepository.findById(1L))
-                .thenAnswer(invocation ->
-                        Optional.ofNullable(savedApplication));
 
         ApplicationResponse response =
                 applicationService.apply(10L, file, "c@x.com");
@@ -144,9 +125,8 @@ class ApplicationServiceTest {
         assertEquals(ApplicationStatus.APPLIED, response.status());
         assertEquals("Java Intern", response.jobTitle());
 
-        verify(matchService).score(any(Path.class), any(String.class));
-        verify(applicationRepository, times(2))
-                .save(any(Application.class));
+        verify(eventPublisher).publishEvent(new ApplicationSubmittedEvent(1L));
+        verify(applicationRepository).save(any(Application.class));
 
         verify(fileStorageService, never()).delete("abc.pdf");
     }
@@ -175,8 +155,8 @@ class ApplicationServiceTest {
         verify(applicationRepository, never())
                 .save(any(Application.class));
 
-        verify(matchService, never())
-                .score(any(Path.class), any(String.class));
+        verify(eventPublisher, never())
+                .publishEvent(any(ApplicationSubmittedEvent.class));
     }
 
     @Test
@@ -203,8 +183,8 @@ class ApplicationServiceTest {
         verify(applicationRepository, never())
                 .save(any(Application.class));
 
-        verify(matchService, never())
-                .score(any(Path.class), any(String.class));
+        verify(eventPublisher, never())
+                .publishEvent(any(ApplicationSubmittedEvent.class));
     }
 
     @Test
@@ -230,7 +210,7 @@ class ApplicationServiceTest {
 
         verify(fileStorageService).delete("abc.pdf");
 
-        verify(matchService, never())
-                .score(any(Path.class), any(String.class));
+        verify(eventPublisher, never())
+                .publishEvent(any(ApplicationSubmittedEvent.class));
     }
 }
